@@ -3,48 +3,45 @@
 #include <vector>
 #include <string>
 #include <cstdlib>
-
-#ifdef _WIN32
 #include <windows.h>
-#define sleep(x) Sleep((x) * 1000)
-#define system_clear() std::system("cls")
-#else
-#include <unistd.h>
-#define system_clear() std::system("clear")
-#endif
 
-struct Board {
-    int n = 0;
-    int m = 0;
-    std::vector<std::vector<char>> mat;
+struct Matrix {
+    int rows;
+    int cols;
+    std::vector<std::vector<char>> grid;
 };
 
-int check(const Board& b, int r, int c) {
-    int count = 0;
+int count_neighbors(const Matrix& m, int r, int c) {
+    int neighbors = 0;
     for (int i = -1; i <= 1; ++i) {
         for (int j = -1; j <= 1; ++j) {
-            if (i == 0 && j == 0) continue;
+            if (i == 0 && j == 0) {
+                continue;
+            }
 
             int x = r + i;
             int y = c + j;
 
-            if (x >= 0 && x < b.n && y >= 0 && y < b.m) {
-                if (b.mat[x][y] == '*') {
-                    count++;
+            if (x >= 0 && x < m.rows && y >= 0 && y < m.cols) {
+                if (m.grid[x][y] == '*') {
+                    neighbors++;
                 }
             }
         }
     }
-    return count;
+    return neighbors;
 }
 
-void show(const Board& b, int step, int count) {
-    system_clear();
+void print_grid(const Matrix& m, int generation, int alive_count) {
+    std::system("cls");
 
-    std::cout << "Поколение " << step << " | Живых " << count << "\n\n";
-    for (int i = 0; i < b.n; ++i) {
-        for (int j = 0; j < b.m; ++j) {
-            std::cout << b.mat[i][j] << (j == b.m - 1 ? "" : " ");
+    std::cout << "Поколение " << generation << " | Живых " << alive_count << "\n\n";
+    for (int i = 0; i < m.rows; ++i) {
+        for (int j = 0; j < m.cols; ++j) {
+            std::cout << m.grid[i][j];
+            if (j != m.cols - 1) {
+                std::cout << " ";
+            }
         }
         std::cout << "\n";
     }
@@ -54,83 +51,87 @@ void show(const Board& b, int step, int count) {
 int main() {
     std::setlocale(LC_ALL, "Russian");
 
-    std::ifstream in("input.txt");
-    if (!in.is_open()) {
-        std::cerr << "Не удалось открыть файл" << std::endl;
+    std::ifstream file("input.txt");
+    if (!file.is_open()) {
+        std::cerr << "Ошибка: не удалось открыть файл input.txt" << std::endl;
         return 1;
     }
 
-    Board cur;
-    if (!(in >> cur.n >> cur.m)) {
+    Matrix current_board;
+    current_board.rows = 0;
+    current_board.cols = 0;
+
+    if (!(file >> current_board.rows >> current_board.cols)) {
+        std::cerr << "Ошибка чтения размеров поля" << std::endl;
         return 1;
     }
 
-    cur.mat.assign(cur.n, std::vector<char>(cur.m, '-'));
+    current_board.grid.assign(current_board.rows, std::vector<char>(current_board.cols, '-'));
 
-    int a, b;
-    int k = 0;
-    while (in >> a >> b) {
-        if (a >= 0 && a < cur.n && b >= 0 && b < cur.m) {
-            if (cur.mat[a][b] == '-') {
-                cur.mat[a][b] = '*';
-                k++;
+    int x_coord, y_coord;
+    int alive_total = 0;
+    while (file >> x_coord >> y_coord) {
+        if (x_coord >= 0 && x_coord < current_board.rows && y_coord >= 0 && y_coord < current_board.cols) {
+            if (current_board.grid[x_coord][y_coord] == '-') {
+                current_board.grid[x_coord][y_coord] = '*';
+                alive_total++;
             }
         }
     }
-    in.close();
+    file.close();
 
-    int step = 1;
-    show(cur, step, k);
+    int gen_step = 1;
+    print_grid(current_board, gen_step, alive_total);
 
     while (true) {
-        if (k == 0) {
+        if (alive_total == 0) {
             std::cout << "Игра завершена: на поле не осталось ни одной \"живой\" клетки." << std::endl;
             break;
         }
 
-        Board next = cur;
-        int next_k = 0;
-        bool flag = false;
+        Matrix next_board = current_board;
+        int next_alive = 0;
+        bool has_changes = false;
 
-        for (int i = 0; i < cur.n; ++i) {
-            for (int j = 0; j < cur.m; ++j) {
-                int res = check(cur, i, j);
+        for (int i = 0; i < current_board.rows; ++i) {
+            for (int j = 0; j < current_board.cols; ++j) {
+                int cnt = count_neighbors(current_board, i, j);
 
-                if (cur.mat[i][j] == '*') {
-                    if (res == 2 || res == 3) {
-                        next.mat[i][j] = '*';
-                        next_k++;
+                if (current_board.grid[i][j] == '*') {
+                    if (cnt == 2 || cnt == 3) {
+                        next_board.grid[i][j] = '*';
+                        next_alive++;
                     }
                     else {
-                        next.mat[i][j] = '-';
-                        flag = true;
+                        next_board.grid[i][j] = '-';
+                        has_changes = true;
                     }
                 }
                 else {
-                    if (res == 3) {
-                        next.mat[i][j] = '*';
-                        next_k++;
-                        flag = true;
+                    if (cnt == 3) {
+                        next_board.grid[i][j] = '*';
+                        next_alive++;
+                        has_changes = true;
                     }
                     else {
-                        next.mat[i][j] = '-';
+                        next_board.grid[i][j] = '-';
                     }
                 }
             }
         }
 
-        if (!flag) {
+        if (has_changes == false) {
             std::cout << "Игра завершена: сложилась стабильная конфигурация (ни одна из клеток не меняет своего состояния)." << std::endl;
             break;
         }
 
-        cur = next;
-        k = next_k;
-        step++;
+        current_board = next_board;
+        alive_total = next_alive;
+        gen_step++;
 
-        sleep(1);
+        Sleep(1000);
 
-        show(cur, step, k);
+        print_grid(current_board, gen_step, alive_total);
     }
 
     return 0;
