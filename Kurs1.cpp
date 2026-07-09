@@ -120,11 +120,6 @@ int main() {
             }
         }
 
-        if (has_changes == false) {
-            std::cout << "»гра завершена: сложилась стабильна€ конфигураци€ (ни одна из клеток не мен€ет своего состо€ни€)." << std::endl;
-            break;
-        }
-
         current_board = next_board;
         alive_total = next_alive;
         gen_step++;
@@ -132,6 +127,11 @@ int main() {
         Sleep(1000);
 
         print_grid(current_board, gen_step, alive_total);
+
+        if (has_changes == false) {
+            std::cout << "»гра завершена: сложилась стабильна€ конфигураци€ (ни одна из клеток не мен€ет своего состо€ни€)." << std::endl;
+            break;
+        }
     }
 
     return 0;
